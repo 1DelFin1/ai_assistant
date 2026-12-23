@@ -1,6 +1,5 @@
 import os
 import sys
-from pyexpat.errors import messages
 
 import psycopg
 
