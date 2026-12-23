@@ -2,10 +2,13 @@ import os
 import sys
 
 import psycopg
+from alembic.operations.toimpl import create_table
 
 from google import genai
 from google.genai import types
+from langchain.agents import create_agent
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.tools import tool
 
 from pgvector import Vector
 from pgvector.psycopg import register_vector
@@ -120,6 +123,12 @@ def answer(question: str, llm: ChatGoogleGenerativeAI):
     return chain.invoke({"context": context, "question": question}).text()
 
 
+@tool
+def search_base(question: str):
+    """Ищет доп контекст о проекте исходя из вопроса"""
+    return get_context(question)
+
+
 def main():
     if "index" in sys.argv:
         index_documents()
@@ -129,7 +138,17 @@ def main():
     llm = ChatGoogleGenerativeAI(
         model=CHAT_MODEL,
         api_key=os.environ["GEMINI_API_KEY"],
+        timeout=20,
+        max_retries=0,
     )
+
+    if "agent" in sys.argv:
+        agent = create_agent(
+            model=llm,
+            tools=[search_base],
+            system_prompt=SYSTEM_PROMPT + \
+                "\nПеред ответом пользователю о проекте найди дополнительную информацию через search_base",
+        )
 
     while True:
         question = input("Enter question: ")
@@ -139,6 +158,14 @@ def main():
                 print(f"ID: {id} | distance: {distance}")
                 print(content)
                 print("––––––––––––––––")
+
+        if "agent" in sys.argv:
+            result = agent.invoke({"messages": [
+                {"role": "user", "content": question}
+            ]})
+
+            print(result)
+            print(result["messages"][-1].text)
         else:
             print(answer(question, llm))
 
