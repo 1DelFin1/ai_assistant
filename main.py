@@ -2,7 +2,6 @@ import os
 import sys
 
 import psycopg
-from alembic.operations.toimpl import create_table
 
 from google import genai
 from google.genai import types
